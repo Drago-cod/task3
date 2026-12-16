@@ -83,6 +83,37 @@
         </div>
       </section>
 
+      <section class="panel-card" aria-labelledby="sim-controls-heading">
+        <div class="panel-header">
+          <h2 id="sim-controls-heading" class="panel-title">Reviewer State Simulation (No Code Edits)</h2>
+          <span id="remote-index-pill" class="status-pill">Index Idle</span>
+        </div>
+        <p class="panel-subtitle">
+          Demonstrate async remote repository sync, neutral zero-match filtering, and recoverable HTTP 503 failure directly from the UI or via URL query flags.
+        </p>
+        <div class="sim-controls-grid" role="group" aria-label="Simulate command palette network and filter states">
+          <button type="button" class="sim-btn" data-sim-mode="normal" aria-pressed="true">
+            <span class="sim-dot sim-dot--success" aria-hidden="true"></span>
+            Normal (Healthy)
+          </button>
+          <button type="button" class="sim-btn" data-sim-mode="slow" aria-pressed="false">
+            <span class="sim-dot sim-dot--loading" aria-hidden="true"></span>
+            Loading / Slow (2.4s)
+          </button>
+          <button type="button" class="sim-btn" data-sim-mode="empty" aria-pressed="false">
+            <span class="sim-dot sim-dot--empty" aria-hidden="true"></span>
+            Zero-Match Empty
+          </button>
+          <button type="button" class="sim-btn sim-btn--error" data-sim-mode="error" aria-pressed="false">
+            <span class="sim-dot sim-dot--error" aria-hidden="true"></span>
+            Remote Sync Error (503)
+          </button>
+        </div>
+        <p class="sim-query-hint">
+          URL flags supported: <code>?state=slow</code>, <code>?state=empty</code>, <code>?state=error</code>
+        </p>
+      </section>
+
       <div class="workbench-grid">
         <section class="panel-card" aria-labelledby="execution-preview-heading">
           <div class="panel-header">
@@ -201,11 +232,13 @@
       </div>
 
       <div class="palette-body" id="palette-body">
+        <div id="palette-status-slot" class="palette-status-slot"></div>
         <div
           id="palette-listbox"
           class="palette-listbox"
           role="listbox"
           aria-label="Command palette results"
+          aria-busy="false"
         ></div>
       </div>
 
@@ -225,6 +258,7 @@
           <span class="palette-hint-item"><kbd class="kbd-badge">Tab</kbd> scope</span>
           <span class="palette-hint-item"><kbd class="kbd-badge">Esc</kbd> close</span>
         </div>
+        <span id="palette-footer-status" class="palette-sync-status">Index idle</span>
       </footer>
     </div>
   </div>

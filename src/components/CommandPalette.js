@@ -1,6 +1,5 @@
 import { createIcon } from './Icons.js';
 import {
-  REMOTE_REPOSITORIES,
   LOCAL_PULL_REQUESTS,
   LOCAL_ISSUES,
   getQuickActions,
@@ -8,6 +7,11 @@ import {
 } from '../data/commands.js';
 import { matchCommandItem, renderHighlightedText } from '../utils/fuzzyMatch.js';
 import { loadRecents, recordRecent, clearRecents } from '../utils/recents.js';
+import {
+  fetchRemoteRepositories,
+  SIMULATION_MODES,
+  DEFAULT_EMPTY_DEMO_QUERY,
+} from '../services/repositoryService.js';
 
 /**
  * Core Command Palette controller:
@@ -16,6 +20,8 @@ import { loadRecents, recordRecent, clearRecents } from '../utils/recents.js';
  *  - Fuzzy search filtering with character-level <mark> highlighting
  *  - WAI-ARIA 1.2 Combobox/Listbox keyboard navigation (ArrowDown/ArrowUp wrap-around,
  *    Home/End, Enter execute/drill, Tab drill-down, aria-activedescendant, scrollIntoView)
+ *  - Explicit Loading (`role="status"` / `aria-busy="true"`), neutral Empty State
+ *    with one-click Clear Filter, and recoverable HTTP 503 Failure State (`role="alert"`)
  */
 export class CommandPalette {
   /**
@@ -24,40 +30,55 @@ export class CommandPalette {
    * @param {HTMLInputElement} config.inputEl
    * @param {HTMLElement} config.scopeSlotEl
    * @param {HTMLElement} config.clearQueryBtnEl
+   * @param {HTMLElement} config.statusSlotEl
    * @param {HTMLElement} config.listboxEl
    * @param {HTMLElement | null} [config.liveRegionEl]
+   * @param {HTMLElement | null} [config.footerStatusEl]
    * @param {() => string} config.getTheme
    * @param {(theme: string) => string} config.setTheme
    * @param {(result: object) => void} config.onExecute
+   * @param {(state: { status: string, mode: string, repoCount: number, errorMessage: string | null }) => void} [config.onSyncStateChange]
    */
   constructor({
     modalShell,
     inputEl,
     scopeSlotEl,
     clearQueryBtnEl,
+    statusSlotEl,
     listboxEl,
     liveRegionEl = null,
+    footerStatusEl = null,
     getTheme,
     setTheme,
     onExecute,
+    onSyncStateChange = null,
   }) {
     this.modalShell = modalShell;
     this.inputEl = inputEl;
     this.scopeSlotEl = scopeSlotEl;
     this.clearQueryBtnEl = clearQueryBtnEl;
+    this.statusSlotEl = statusSlotEl;
     this.listboxEl = listboxEl;
     this.liveRegionEl = liveRegionEl;
+    this.footerStatusEl = footerStatusEl;
     this.getTheme = getTheme;
     this.setTheme = setTheme;
     this.onExecute = onExecute;
+    this.onSyncStateChange = onSyncStateChange;
 
-    this.repositories = [...REMOTE_REPOSITORIES];
+    this.repositories = [];
     this.recents = loadRecents();
     /** @type {null | { type: 'commands', label: string, prefix: string } | { type: 'repo', label: string, repo: object }} */
     this.scope = null;
     this.query = '';
     this.renderedOptions = [];
     this.activeIndex = -1;
+
+    // Async remote index state machine: 'idle' | 'loading' | 'ready' | 'error'
+    this.syncStatus = 'idle';
+    this.syncError = null;
+    this.simulationMode = SIMULATION_MODES.NORMAL;
+    this._abortController = null;
 
     // Prevents stationary pointer from hijacking highlight during keyboard scrolling
     this._lastPointerPos = { x: -1, y: -1 };
@@ -184,6 +205,135 @@ export class CommandPalette {
   }
 
   /**
+   * Configures simulation mode and triggers an explicit sync when requested.
+   * @param {string} mode - 'normal' | 'slow' | 'empty' | 'error'
+   * @param {{ openModal?: boolean, triggerEl?: HTMLElement | null, presetQuery?: string | null }} [options]
+   */
+  applySimulationMode(mode, { openModal = false, triggerEl = null, presetQuery = null } = {}) {
+    this.simulationMode = mode;
+
+    // Reset scope when switching simulation scenarios
+    this.scope = null;
+    this._renderScopeChip();
+    this._updateInputPlaceholder();
+
+    if (mode === SIMULATION_MODES.EMPTY) {
+      const emptyQuery = presetQuery ?? DEFAULT_EMPTY_DEMO_QUERY;
+      this.inputEl.value = emptyQuery;
+      this.query = emptyQuery;
+    } else if (presetQuery !== null) {
+      this.inputEl.value = presetQuery;
+      this.query = presetQuery;
+    } else {
+      this.inputEl.value = '';
+      this.query = '';
+    }
+
+    // Force a fresh remote index fetch before opening modal so handleOpen won't double-fetch
+    this.syncRemoteRepositories({ isRetry: false, force: true });
+
+    if (openModal) {
+      this.modalShell.open({ triggerEl });
+    }
+  }
+
+  /**
+   * Fetches remote repository metadata asynchronously with race-safe cancellation.
+   * @param {{ isRetry?: boolean, force?: boolean }} [options]
+   */
+  async syncRemoteRepositories({ isRetry = false, force = false } = {}) {
+    if (!force && !isRetry && this.syncStatus === 'ready' && this.repositories.length > 0) {
+      this.render({ resetActive: true });
+      return;
+    }
+
+    if (this._abortController) {
+      this._abortController.abort();
+    }
+    const controller = new AbortController();
+    this._abortController = controller;
+
+    this.syncStatus = 'loading';
+    this.syncError = null;
+    if (!isRetry) {
+      this.repositories = [];
+    }
+    this._emitSyncState();
+    this.render({ resetActive: true });
+    if (isRetry && this.modalShell.isOpen) {
+      this.inputEl.focus({ preventScroll: true });
+    }
+    this.announce(
+      isRetry
+        ? 'Reconnecting to remote repository index...'
+        : 'Loading remote repositories...',
+    );
+
+    try {
+      const repos = await fetchRemoteRepositories({
+        mode: this.simulationMode,
+        isRetry,
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      this.repositories = repos;
+      this.syncStatus = 'ready';
+      this.syncError = null;
+      if (isRetry && this.simulationMode === SIMULATION_MODES.ERROR) {
+        this.simulationMode = SIMULATION_MODES.NORMAL;
+      }
+      this._emitSyncState();
+      this.render({ resetActive: true });
+      this.announce(`Remote repositories synced. ${repos.length} repositories available.`);
+
+      if (this.modalShell.isOpen) {
+        this.inputEl.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+
+      this.repositories = [];
+      this.syncStatus = 'error';
+      this.syncError =
+        error?.message || 'Failed to sync remote repositories (HTTP 503 Service Unavailable)';
+      this._emitSyncState();
+      this.render({ resetActive: true });
+    }
+  }
+
+  _emitSyncState() {
+    this._renderFooterStatus();
+    if (typeof this.onSyncStateChange === 'function') {
+      this.onSyncStateChange({
+        status: this.syncStatus,
+        mode: this.simulationMode,
+        repoCount: this.repositories.length,
+        errorMessage: this.syncError,
+      });
+    }
+  }
+
+  _renderFooterStatus() {
+    if (!this.footerStatusEl) return;
+    this.footerStatusEl.className = 'palette-sync-status';
+
+    if (this.syncStatus === 'loading') {
+      this.footerStatusEl.classList.add('palette-sync-status--loading');
+      this.footerStatusEl.textContent = 'Syncing index…';
+    } else if (this.syncStatus === 'error') {
+      this.footerStatusEl.classList.add('palette-sync-status--error');
+      this.footerStatusEl.textContent = 'Remote index offline (503)';
+    } else if (this.syncStatus === 'ready') {
+      this.footerStatusEl.classList.add('palette-sync-status--ready');
+      this.footerStatusEl.textContent = `Index synced (${this.repositories.length} repos)`;
+    } else {
+      this.footerStatusEl.textContent = 'Index idle';
+    }
+  }
+
+  /**
    * Updates visual selection, `aria-selected`, `aria-activedescendant`, and scroll position.
    * @param {number} index
    * @param {{ scroll?: boolean }} [options]
@@ -222,10 +372,32 @@ export class CommandPalette {
   }
 
   /**
-   * Refreshes active selection when opening the palette.
+   * Triggered by ModalShell whenever the dialog opens.
    */
   handleOpen() {
+    if (this.syncStatus === 'idle') {
+      this.syncRemoteRepositories({ isRetry: false, force: false });
+      return;
+    }
     this.render({ resetActive: true });
+  }
+
+  /**
+   * Clears both text filter and scope filter (used by the Empty State "Clear Filter" button).
+   */
+  clearFilters() {
+    this.scope = null;
+    this.query = '';
+    this.inputEl.value = '';
+    if (this.simulationMode === SIMULATION_MODES.EMPTY) {
+      this.simulationMode = SIMULATION_MODES.NORMAL;
+      this._emitSyncState();
+    }
+    this._renderScopeChip();
+    this._updateInputPlaceholder();
+    this.render({ resetActive: true });
+    this.announce('Cleared filter and scope. Showing all available commands.');
+    this.inputEl.focus({ preventScroll: true });
   }
 
   /**
@@ -238,7 +410,9 @@ export class CommandPalette {
     this._renderScopeChip();
     this._updateInputPlaceholder();
     this.render({ resetActive: true });
-    this.announce(`Entered ${nextScope.label} scope. ${this.renderedOptions.length} options available.`);
+    this.announce(
+      `Entered ${nextScope.label} scope. ${this.renderedOptions.length} options available.`,
+    );
     this.inputEl.focus({ preventScroll: true });
   }
 
@@ -337,11 +511,16 @@ export class CommandPalette {
 
     const groups = [];
 
-    if (!q && this.recents.length > 0) {
+    // Filter out remote repo entries from Recent while remote repositories are unavailable
+    const availableRecents = this.recents.filter(
+      (entry) => !entry.drillable || Boolean(this._resolveRepoForItem(entry)),
+    );
+
+    if (!q && availableRecents.length > 0) {
       groups.push({
         id: 'recent',
         title: 'Recent',
-        items: this.recents.map((item) => ({
+        items: availableRecents.map((item) => ({
           item,
           score: 0,
           titleIndices: [],
@@ -394,15 +573,18 @@ export class CommandPalette {
 
   _resolveRepoForItem(item) {
     if (!item || !item.drillable) return null;
-    if (item.fullName) return item;
-    if (item.repoFullName) {
-      return this.repositories.find((r) => r.fullName === item.repoFullName) || null;
-    }
-    return null;
+    const targetName = item.fullName || item.repoFullName;
+    if (!targetName) return null;
+    return this.repositories.find((r) => r.fullName === targetName) || null;
   }
 
   activateItem(item) {
     if (!item) return;
+
+    if (item.actionId === 'sync-remote') {
+      this.syncRemoteRepositories({ isRetry: true, force: true });
+      return;
+    }
 
     if (!this.scope && item.drillable) {
       const repo = this._resolveRepoForItem(item);
@@ -484,10 +666,169 @@ export class CommandPalette {
     return false;
   }
 
+  /**
+   * Renders Loading (`role="status"` / `aria-busy="true"`) or Failure (`role="alert"`)
+   * diagnostic banners cleanly above the listbox without blocking local commands.
+   */
+  _renderStatusBanner() {
+    this.statusSlotEl.textContent = '';
+
+    if (this.syncStatus === 'loading') {
+      this.listboxEl.setAttribute('aria-busy', 'true');
+
+      const banner = document.createElement('div');
+      banner.className = 'palette-state-loading';
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
+
+      const head = document.createElement('div');
+      head.className = 'loading-header';
+
+      const spinner = document.createElement('span');
+      spinner.className = 'loading-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      head.appendChild(spinner);
+
+      const label = document.createElement('span');
+      label.className = 'loading-label';
+      label.textContent = 'Syncing remote repositories…';
+      head.appendChild(label);
+
+      banner.appendChild(head);
+
+      const skeletonList = document.createElement('div');
+      skeletonList.className = 'skeleton-list';
+      skeletonList.setAttribute('aria-hidden', 'true');
+
+      for (let i = 0; i < 3; i++) {
+        const row = document.createElement('div');
+        row.className = 'skeleton-row';
+
+        const iconBox = document.createElement('span');
+        iconBox.className = 'skeleton-icon';
+        row.appendChild(iconBox);
+
+        const lines = document.createElement('div');
+        lines.className = 'skeleton-lines';
+
+        const linePrimary = document.createElement('span');
+        linePrimary.className = 'skeleton-line skeleton-line--primary';
+        linePrimary.style.width = i === 0 ? '52%' : i === 1 ? '64%' : '46%';
+        lines.appendChild(linePrimary);
+
+        const lineSecondary = document.createElement('span');
+        lineSecondary.className = 'skeleton-line skeleton-line--secondary';
+        lineSecondary.style.width = i === 0 ? '78%' : i === 1 ? '68%' : '72%';
+        lines.appendChild(lineSecondary);
+
+        row.appendChild(lines);
+        skeletonList.appendChild(row);
+      }
+
+      banner.appendChild(skeletonList);
+      this.statusSlotEl.appendChild(banner);
+      return;
+    }
+
+    this.listboxEl.setAttribute('aria-busy', 'false');
+
+    if (this.syncStatus === 'error') {
+      const alert = document.createElement('div');
+      alert.className = 'palette-state-error';
+      alert.setAttribute('role', 'alert');
+
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'error-banner-icon';
+      iconWrap.appendChild(createIcon('alert'));
+      alert.appendChild(iconWrap);
+
+      const content = document.createElement('div');
+      content.className = 'error-banner-content';
+
+      const title = document.createElement('div');
+      title.className = 'error-banner-title';
+      title.textContent =
+        this.syncError || 'Failed to sync remote repositories (HTTP 503 Service Unavailable)';
+      content.appendChild(title);
+
+      const guidance = document.createElement('div');
+      guidance.className = 'error-banner-guidance';
+      guidance.textContent =
+        "Local navigation commands remain available, or select 'Retry Sync' to reconnect.";
+      content.appendChild(guidance);
+
+      const actions = document.createElement('div');
+      actions.className = 'error-banner-actions';
+
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.id = 'palette-retry-sync-btn';
+      retryBtn.className = 'btn btn-sm btn-danger-outline';
+      retryBtn.appendChild(createIcon('refresh', 'btn-inline-icon'));
+      const btnText = document.createElement('span');
+      btnText.textContent = 'Retry Sync';
+      retryBtn.appendChild(btnText);
+      retryBtn.addEventListener('click', () => {
+        this.syncRemoteRepositories({ isRetry: true, force: true });
+      });
+
+      actions.appendChild(retryBtn);
+      content.appendChild(actions);
+      alert.appendChild(content);
+      this.statusSlotEl.appendChild(alert);
+    }
+  }
+
+  /**
+   * Renders the neutral zero-match Empty State with a one-click Clear Filter button.
+   */
+  _renderEmptyState() {
+    const trimmed = this.query.trim();
+    const emptyEl = document.createElement('div');
+    emptyEl.className = 'palette-state-empty';
+    emptyEl.setAttribute('role', 'status');
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'empty-state-icon';
+    iconWrap.appendChild(createIcon('search'));
+    emptyEl.appendChild(iconWrap);
+
+    const heading = document.createElement('div');
+    heading.className = 'empty-state-title';
+    heading.textContent = 'No matching results';
+    emptyEl.appendChild(heading);
+
+    const message = document.createElement('p');
+    message.className = 'empty-state-message';
+    if (trimmed) {
+      message.textContent = `No matching commands or repositories for '${trimmed}'. Try a broader term or clear the scope filter.`;
+    } else if (this.scope) {
+      message.textContent = `No matching commands or repositories in '${this.scope.label}'. Try a broader term or clear the scope filter.`;
+    } else {
+      message.textContent =
+        'No matching commands or repositories found. Try a broader term or clear the scope filter.';
+    }
+    emptyEl.appendChild(message);
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.id = 'palette-clear-filter-btn';
+    clearBtn.className = 'btn btn-sm';
+    clearBtn.textContent = 'Clear Filter';
+    clearBtn.addEventListener('click', () => {
+      this.clearFilters();
+    });
+    emptyEl.appendChild(clearBtn);
+
+    this.listboxEl.appendChild(emptyEl);
+  }
+
   render({ resetActive = false } = {}) {
     if (this.clearQueryBtnEl) {
       this.clearQueryBtnEl.hidden = this.query.length === 0;
     }
+
+    this._renderStatusBanner();
 
     const groups = this._buildGroups();
     const prevActiveIndex = this.activeIndex;
@@ -497,10 +838,9 @@ export class CommandPalette {
 
     if (groups.length === 0) {
       this.inputEl.removeAttribute('aria-activedescendant');
-      const emptyBox = document.createElement('div');
-      emptyBox.className = 'palette-placeholder';
-      emptyBox.textContent = `No matches for "${this.query.trim()}".`;
-      this.listboxEl.appendChild(emptyBox);
+      if (this.syncStatus !== 'loading') {
+        this._renderEmptyState();
+      }
       return;
     }
 
@@ -568,7 +908,6 @@ export class CommandPalette {
 
         optionEl.appendChild(trailing);
 
-        // Prevent input blur before click finishes
         optionEl.addEventListener('mousedown', (event) => {
           event.preventDefault();
         });

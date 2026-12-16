@@ -1,5 +1,6 @@
 import { ModalShell } from './components/ModalShell.js';
 import { CommandPalette } from './components/CommandPalette.js';
+import { parseStateFromSearch, SIMULATION_MODES } from './services/repositoryService.js';
 
 const executionHistory = [];
 let toastTimer = null;
@@ -143,6 +144,44 @@ function renderExecutionPreview(record) {
   }
 }
 
+function updateUrlStateParam(mode) {
+  try {
+    const url = new URL(window.location.href);
+    if (mode === SIMULATION_MODES.NORMAL) {
+      url.searchParams.delete('state');
+    } else {
+      url.searchParams.set('state', mode);
+    }
+    window.history.replaceState({}, '', url.toString());
+  } catch (_) {}
+}
+
+function updateSimButtonsUI(activeMode) {
+  const buttons = document.querySelectorAll('[data-sim-mode]');
+  for (const btn of buttons) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.simMode === activeMode));
+  }
+}
+
+function updateRemoteIndexPill({ status, repoCount }) {
+  const pill = document.getElementById('remote-index-pill');
+  if (!pill) return;
+
+  if (status === 'loading') {
+    pill.textContent = 'Syncing…';
+    pill.className = 'status-pill status-pill--attention';
+  } else if (status === 'error') {
+    pill.textContent = 'HTTP 503 Offline';
+    pill.className = 'status-pill status-pill--danger';
+  } else if (status === 'ready') {
+    pill.textContent = `Synced (${repoCount} repos)`;
+    pill.className = 'status-pill status-pill--success';
+  } else {
+    pill.textContent = 'Index Idle';
+    pill.className = 'status-pill';
+  }
+}
+
 function bootstrap() {
   initShortcutHint();
 
@@ -152,8 +191,10 @@ function bootstrap() {
   const inputEl = document.getElementById('palette-input');
   const scopeSlotEl = document.getElementById('palette-scope-slot');
   const clearQueryBtnEl = document.getElementById('palette-clear-btn');
+  const statusSlotEl = document.getElementById('palette-status-slot');
   const listboxEl = document.getElementById('palette-listbox');
   const liveRegionEl = document.getElementById('palette-live-region');
+  const footerStatusEl = document.getElementById('palette-footer-status');
   const backgroundEl = document.getElementById('app-shell');
   const closeBtnEl = document.getElementById('palette-close-btn');
   const triggerBtn = document.getElementById('palette-trigger-btn');
@@ -179,8 +220,10 @@ function bootstrap() {
     inputEl,
     scopeSlotEl,
     clearQueryBtnEl,
+    statusSlotEl,
     listboxEl,
     liveRegionEl,
+    footerStatusEl,
     getTheme: getCurrentTheme,
     setTheme: applyTheme,
     onExecute: (record) => {
@@ -190,6 +233,13 @@ function bootstrap() {
         detail: record.summary,
         tone: record.tone,
       });
+    },
+    onSyncStateChange: (syncInfo) => {
+      updateRemoteIndexPill(syncInfo);
+      updateSimButtonsUI(syncInfo.mode);
+      if (syncInfo.status === 'ready' && syncInfo.mode === SIMULATION_MODES.NORMAL) {
+        updateUrlStateParam(SIMULATION_MODES.NORMAL);
+      }
     },
   });
 
@@ -209,6 +259,30 @@ function bootstrap() {
     heroCommandsBtn.addEventListener('click', (event) => {
       modalShell.open({ triggerEl: event.currentTarget });
       palette.setScope({ type: 'commands', label: 'Commands', prefix: '>' });
+    });
+  }
+
+  // Reviewer simulation controls (zero code edits required)
+  const simButtons = document.querySelectorAll('[data-sim-mode]');
+  for (const btn of simButtons) {
+    btn.addEventListener('click', (event) => {
+      const mode = btn.dataset.simMode || SIMULATION_MODES.NORMAL;
+      updateSimButtonsUI(mode);
+      updateUrlStateParam(mode);
+      palette.applySimulationMode(mode, {
+        openModal: true,
+        triggerEl: event.currentTarget,
+      });
+    });
+  }
+
+  // Support direct URL flags: ?state=error | ?state=slow | ?state=empty
+  const initial = parseStateFromSearch(window.location.search);
+  updateSimButtonsUI(initial.mode);
+  if (initial.explicit && initial.mode !== SIMULATION_MODES.NORMAL) {
+    palette.applySimulationMode(initial.mode, {
+      openModal: true,
+      triggerEl: triggerBtn,
     });
   }
 }

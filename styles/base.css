@@ -500,6 +500,82 @@ a:hover {
   flex-shrink: 0;
 }
 
+.sim-controls-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sim-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-canvas);
+  color: var(--fg-default);
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.sim-btn:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--fg-subtle);
+}
+
+.sim-btn[aria-pressed="true"] {
+  border-color: var(--border-active-option);
+  background-color: var(--bg-active-option);
+  color: var(--fg-accent);
+}
+
+.sim-btn--error[aria-pressed="true"] {
+  border-color: var(--danger-border);
+  background-color: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+.sim-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--fg-muted);
+  flex-shrink: 0;
+}
+
+.sim-dot--success {
+  background-color: var(--success-fg);
+}
+
+.sim-dot--loading {
+  background-color: var(--fg-accent);
+}
+
+.sim-dot--empty {
+  background-color: var(--attention-fg);
+}
+
+.sim-dot--error {
+  background-color: var(--danger-fg);
+}
+
+.sim-query-hint {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  margin: 0;
+}
+
+.sim-query-hint code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-kbd);
+  border: 1px solid var(--border-muted);
+}
+
 /* Confirmation Toast Region */
 .toast-region {
   position: fixed;
