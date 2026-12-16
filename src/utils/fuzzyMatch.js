@@ -193,12 +193,15 @@ export function matchCommandItem(query, item) {
     };
   }
 
-  // Weight title matches highest, subtitle second, keywords third
-  const score = Math.max(
-    titleMatch.matched ? titleMatch.score + 100 : -Infinity,
-    subtitleMatch.matched ? subtitleMatch.score * 0.65 : -Infinity,
-    bestKeywordScore > -Infinity ? bestKeywordScore * 0.5 : -Infinity,
-  );
+  // Tiered field weights ensure visible title matches always outrank subtitle or keyword-only hits
+  const titleTier = titleMatch.matched ? titleMatch.score + 1000 : -Infinity;
+  const subtitleTier = subtitleMatch.matched
+    ? Math.min(subtitleMatch.score, 600) * 0.6 + 200
+    : -Infinity;
+  const keywordTier =
+    bestKeywordScore > -Infinity ? Math.min(bestKeywordScore, 500) * 0.4 : -Infinity;
+
+  const score = Math.max(titleTier, subtitleTier, keywordTier);
 
   return {
     matched: true,

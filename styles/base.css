@@ -353,6 +353,7 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -467,6 +468,7 @@ a:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   flex-shrink: 1;
+  min-width: 0;
 }
 
 .shortcut-grid {
@@ -482,6 +484,7 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
   padding: 4px 0;
   border-bottom: 1px solid var(--border-muted);

@@ -1,0 +1,10 @@
+{
+  "name": "github-command-palette-rebuild",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone, accessible rebuild of GitHub's Ctrl+K Command Palette with zero runtime dependencies.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

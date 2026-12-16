@@ -88,8 +88,9 @@
 }
 
 .palette-input {
-  flex: 1 1 120px;
-  min-width: 80px;
+  flex: 1 1 100px;
+  min-width: 0;
+  width: 100%;
   border: 0;
   background: transparent;
   color: var(--fg-default);
@@ -150,6 +151,7 @@
   display: inline-flex;
   align-items: center;
   max-width: 100%;
+  min-width: 0;
 }
 
 .palette-scope-slot:empty {
@@ -161,6 +163,7 @@
   align-items: center;
   gap: 5px;
   max-width: 100%;
+  min-width: 0;
   padding: 3px 6px 3px 8px;
   border-radius: var(--radius-md);
   background-color: var(--bg-chip);
@@ -654,5 +657,16 @@
 
   .palette-footer {
     padding: var(--space-2);
+  }
+}
+
+@media (max-width: 380px) {
+  .cmd-scope-hint {
+    display: none;
+  }
+
+  .cmd-option {
+    gap: var(--space-2);
+    padding: 8px;
   }
 }

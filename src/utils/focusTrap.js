@@ -127,11 +127,23 @@ export function createFocusTrap({ container, backgroundEl, fallbackTriggerEl = n
         ? initialFocusEl
         : getFocusableElements(container)[0] || container;
 
-    requestAnimationFrame(() => {
-      if (active && target && typeof target.focus === 'function') {
-        target.focus({ preventScroll: true });
-      }
-    });
+    if (target && typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
+
+    // Fallback check on next frame in case browser layout deferred visibility
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (
+          active &&
+          target &&
+          document.activeElement !== target &&
+          typeof target.focus === 'function'
+        ) {
+          target.focus({ preventScroll: true });
+        }
+      });
+    }
   }
 
   /**
