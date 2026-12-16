@@ -1,0 +1,159 @@
+/* ==========================================================================
+   GitHub Primer-Inspired Design Tokens (Dark Default + Light Theme)
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-canvas: #0d1117;
+  --bg-canvas-subtle: #161b22;
+  --bg-canvas-inset: #010409;
+  --bg-overlay: #161b22;
+  --bg-elevated: #1c2128;
+  --bg-backdrop: rgba(1, 4, 9, 0.72);
+  --bg-hover: rgba(177, 186, 196, 0.12);
+  --bg-active-option: rgba(56, 139, 253, 0.16);
+  --bg-chip: rgba(56, 139, 253, 0.15);
+  --bg-chip-hover: rgba(56, 139, 253, 0.25);
+  --bg-kbd: rgba(110, 118, 129, 0.18);
+  --bg-mark: rgba(210, 153, 34, 0.28);
+
+  /* Text */
+  --fg-default: #e6edf3;
+  --fg-muted: #8b949e;
+  --fg-subtle: #6e7681;
+  --fg-on-emphasis: #ffffff;
+  --fg-accent: #58a6ff;
+  --fg-mark: #f0f6fc;
+
+  /* Borders */
+  --border-default: #30363d;
+  --border-muted: #21262d;
+  --border-accent: rgba(56, 139, 253, 0.55);
+  --border-active-option: #388bfd;
+
+  /* Semantic Accents */
+  --accent-emphasis: #1f6feb;
+  --accent-emphasis-hover: #388bfd;
+  --success-fg: #3fb950;
+  --success-bg: rgba(46, 160, 67, 0.15);
+  --success-border: rgba(63, 185, 80, 0.4);
+  --danger-fg: #f85149;
+  --danger-bg: rgba(248, 81, 73, 0.12);
+  --danger-border: rgba(248, 81, 73, 0.45);
+  --attention-fg: #d29922;
+  --attention-bg: rgba(187, 128, 9, 0.15);
+  --attention-border: rgba(210, 153, 34, 0.4);
+  --done-fg: #a371f7;
+
+  /* Focus Ring — high contrast (meets WCAG 2.1 SC 1.4.11 >= 3:1) */
+  --focus-ring: #58a6ff;
+  --focus-ring-offset: #0d1117;
+
+  /* Elevation & Shadows */
+  --shadow-modal: 0 24px 64px rgba(1, 4, 9, 0.8), 0 0 0 1px var(--border-default);
+  --shadow-toast: 0 12px 32px rgba(1, 4, 9, 0.65), 0 0 0 1px var(--border-default);
+  --shadow-sm: 0 1px 0 rgba(1, 4, 9, 0.4);
+
+  /* Skeleton shimmer */
+  --skeleton-base: #21262d;
+  --skeleton-highlight: #30363d;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Type Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Z-index layers */
+  --z-header: 20;
+  --z-toast: 40;
+  --z-modal-backdrop: 100;
+  --z-modal: 110;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-canvas: #ffffff;
+  --bg-canvas-subtle: #f6f8fa;
+  --bg-canvas-inset: #eff2f5;
+  --bg-overlay: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-backdrop: rgba(31, 35, 40, 0.48);
+  --bg-hover: rgba(208, 215, 222, 0.36);
+  --bg-active-option: rgba(9, 105, 218, 0.1);
+  --bg-chip: #ddf4ff;
+  --bg-chip-hover: #b6e3ff;
+  --bg-kbd: rgba(175, 184, 193, 0.2);
+  --bg-mark: rgba(255, 211, 61, 0.45);
+
+  /* Text */
+  --fg-default: #1f2328;
+  --fg-muted: #59636e;
+  --fg-subtle: #656d76;
+  --fg-on-emphasis: #ffffff;
+  --fg-accent: #0969da;
+  --fg-mark: #1f2328;
+
+  /* Borders */
+  --border-default: #d0d7de;
+  --border-muted: #d8dee4;
+  --border-accent: rgba(9, 105, 218, 0.5);
+  --border-active-option: #0969da;
+
+  /* Semantic Accents */
+  --accent-emphasis: #0969da;
+  --accent-emphasis-hover: #0550ae;
+  --success-fg: #1a7f37;
+  --success-bg: #dafbe1;
+  --success-border: rgba(26, 127, 55, 0.4);
+  --danger-fg: #cf222e;
+  --danger-bg: #ffebe9;
+  --danger-border: rgba(207, 34, 46, 0.4);
+  --attention-fg: #9a6700;
+  --attention-bg: #fff8c5;
+  --attention-border: rgba(154, 103, 0, 0.4);
+  --done-fg: #8250df;
+
+  /* Focus Ring */
+  --focus-ring: #0969da;
+  --focus-ring-offset: #ffffff;
+
+  /* Elevation & Shadows */
+  --shadow-modal: 0 24px 64px rgba(31, 35, 40, 0.25), 0 0 0 1px var(--border-default);
+  --shadow-toast: 0 12px 32px rgba(31, 35, 40, 0.18), 0 0 0 1px var(--border-default);
+  --shadow-sm: 0 1px 0 rgba(31, 35, 40, 0.04);
+
+  /* Skeleton shimmer */
+  --skeleton-base: #eaeef2;
+  --skeleton-highlight: #d8dee4;
+}
