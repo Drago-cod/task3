@@ -131,6 +131,9 @@ export class ModalShell {
         btn.setAttribute('aria-expanded', String(expanded));
       }
     }
+    if (this.inputEl && this.inputEl.getAttribute('role') === 'combobox') {
+      this.inputEl.setAttribute('aria-expanded', String(expanded));
+    }
   }
 
   /**

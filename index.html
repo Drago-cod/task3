@@ -162,6 +162,10 @@
             type="text"
             id="palette-input"
             class="palette-input"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="palette-listbox"
+            aria-autocomplete="list"
             placeholder="Search or jump to... (type > for commands)"
             autocomplete="off"
             autocorrect="off"
@@ -197,15 +201,29 @@
       </div>
 
       <div class="palette-body" id="palette-body">
-        <div class="palette-placeholder">
-          Command palette modal shell initialized. Press <kbd class="kbd-badge">Esc</kbd> or click outside to close.
-        </div>
+        <div
+          id="palette-listbox"
+          class="palette-listbox"
+          role="listbox"
+          aria-label="Command palette results"
+        ></div>
       </div>
+
+      <div
+        id="palette-live-region"
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></div>
 
       <footer class="palette-footer" aria-label="Keyboard navigation hints">
         <div class="palette-hints">
+          <span class="palette-hint-item"><kbd class="kbd-badge">↑↓</kbd> navigate</span>
+          <span class="palette-hint-item"><kbd class="kbd-badge">Home</kbd>/<kbd class="kbd-badge">End</kbd> jump</span>
+          <span class="palette-hint-item"><kbd class="kbd-badge">Enter</kbd> select</span>
+          <span class="palette-hint-item"><kbd class="kbd-badge">Tab</kbd> scope</span>
           <span class="palette-hint-item"><kbd class="kbd-badge">Esc</kbd> close</span>
-          <span class="palette-hint-item"><kbd class="kbd-badge">Tab</kbd> cycle focus</span>
         </div>
       </footer>
     </div>

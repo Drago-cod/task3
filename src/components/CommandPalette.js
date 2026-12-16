@@ -14,7 +14,8 @@ import { loadRecents, recordRecent, clearRecents } from '../utils/recents.js';
  *  - Global Scope (Recent, Repositories, Pull Requests, Issues, Quick Actions)
  *  - Scoped Drill-Down (`>` Commands mode and Repository sub-navigation chips)
  *  - Fuzzy search filtering with character-level <mark> highlighting
- *  - Execution callback emitting realistic destination/action results
+ *  - WAI-ARIA 1.2 Combobox/Listbox keyboard navigation (ArrowDown/ArrowUp wrap-around,
+ *    Home/End, Enter execute/drill, Tab drill-down, aria-activedescendant, scrollIntoView)
  */
 export class CommandPalette {
   /**
@@ -23,7 +24,8 @@ export class CommandPalette {
    * @param {HTMLInputElement} config.inputEl
    * @param {HTMLElement} config.scopeSlotEl
    * @param {HTMLElement} config.clearQueryBtnEl
-   * @param {HTMLElement} config.resultsContainerEl
+   * @param {HTMLElement} config.listboxEl
+   * @param {HTMLElement | null} [config.liveRegionEl]
    * @param {() => string} config.getTheme
    * @param {(theme: string) => string} config.setTheme
    * @param {(result: object) => void} config.onExecute
@@ -33,7 +35,8 @@ export class CommandPalette {
     inputEl,
     scopeSlotEl,
     clearQueryBtnEl,
-    resultsContainerEl,
+    listboxEl,
+    liveRegionEl = null,
     getTheme,
     setTheme,
     onExecute,
@@ -42,7 +45,8 @@ export class CommandPalette {
     this.inputEl = inputEl;
     this.scopeSlotEl = scopeSlotEl;
     this.clearQueryBtnEl = clearQueryBtnEl;
-    this.resultsContainerEl = resultsContainerEl;
+    this.listboxEl = listboxEl;
+    this.liveRegionEl = liveRegionEl;
     this.getTheme = getTheme;
     this.setTheme = setTheme;
     this.onExecute = onExecute;
@@ -53,6 +57,10 @@ export class CommandPalette {
     this.scope = null;
     this.query = '';
     this.renderedOptions = [];
+    this.activeIndex = -1;
+
+    // Prevents stationary pointer from hijacking highlight during keyboard scrolling
+    this._lastPointerPos = { x: -1, y: -1 };
 
     this._bindEvents();
     this.render();
@@ -68,25 +76,33 @@ export class CommandPalette {
         const remainder = value.slice(1).trimStart();
         this.inputEl.value = remainder;
         this.query = remainder;
-        this.render();
+        this.render({ resetActive: true });
         return;
       }
 
       this.query = value;
-      this.render();
+      this.render({ resetActive: true });
     });
 
     this.inputEl.addEventListener('keydown', (event) => {
-      // Backspace on an empty input pops the active scope chip back to Global Scope
+      this._handleInputKeydown(event);
+    });
+
+    // Real pointer movement updates active option without colliding with keyboard scroll
+    this.listboxEl.addEventListener('pointermove', (event) => {
       if (
-        event.key === 'Backspace' &&
-        this.scope &&
-        this.inputEl.value === '' &&
-        this.inputEl.selectionStart === 0 &&
-        this.inputEl.selectionEnd === 0
+        event.clientX === this._lastPointerPos.x &&
+        event.clientY === this._lastPointerPos.y
       ) {
-        event.preventDefault();
-        this.clearScope();
+        return;
+      }
+      this._lastPointerPos = { x: event.clientX, y: event.clientY };
+
+      const optionEl = event.target.closest('[role="option"]');
+      if (!optionEl) return;
+      const idx = Number(optionEl.dataset.index);
+      if (Number.isInteger(idx) && idx !== this.activeIndex) {
+        this.setActiveIndex(idx, { scroll: false });
       }
     });
 
@@ -94,17 +110,122 @@ export class CommandPalette {
       this.clearQueryBtnEl.addEventListener('click', () => {
         this.inputEl.value = '';
         this.query = '';
-        this.render();
+        this.render({ resetActive: true });
         this.inputEl.focus({ preventScroll: true });
       });
     }
   }
 
+  _handleInputKeydown(event) {
+    const count = this.renderedOptions.length;
+
+    if (event.key === 'ArrowDown') {
+      if (count === 0) return;
+      event.preventDefault();
+      const next = this.activeIndex < 0 ? 0 : (this.activeIndex + 1) % count;
+      this.setActiveIndex(next, { scroll: true });
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      if (count === 0) return;
+      event.preventDefault();
+      const prev = this.activeIndex <= 0 ? count - 1 : this.activeIndex - 1;
+      this.setActiveIndex(prev, { scroll: true });
+      return;
+    }
+
+    if (event.key === 'Home') {
+      if (count === 0) return;
+      event.preventDefault();
+      this.setActiveIndex(0, { scroll: true });
+      return;
+    }
+
+    if (event.key === 'End') {
+      if (count === 0) return;
+      event.preventDefault();
+      this.setActiveIndex(count - 1, { scroll: true });
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      if (count === 0 || this.activeIndex < 0 || this.activeIndex >= count) return;
+      event.preventDefault();
+      this.activateItem(this.renderedOptions[this.activeIndex].item);
+      return;
+    }
+
+    // Tab drills into a scoped item when active (otherwise falls through to modal focus trap)
+    if (event.key === 'Tab' && !event.shiftKey) {
+      const activeEntry = this.renderedOptions[this.activeIndex];
+      if (!this.scope && activeEntry && activeEntry.item && activeEntry.item.drillable) {
+        const repo = this._resolveRepoForItem(activeEntry.item);
+        if (repo) {
+          event.preventDefault();
+          this.recents = recordRecent(repo, this.recents);
+          this.setScope({ type: 'repo', label: repo.fullName, repo });
+          return;
+        }
+      }
+    }
+
+    // Backspace on an empty input pops the active scope chip back to Global Scope
+    if (
+      event.key === 'Backspace' &&
+      this.scope &&
+      this.inputEl.value === '' &&
+      this.inputEl.selectionStart === 0 &&
+      this.inputEl.selectionEnd === 0
+    ) {
+      event.preventDefault();
+      this.clearScope();
+    }
+  }
+
   /**
-   * Resets transient search state whenever the palette opens cleanly.
+   * Updates visual selection, `aria-selected`, `aria-activedescendant`, and scroll position.
+   * @param {number} index
+   * @param {{ scroll?: boolean }} [options]
+   */
+  setActiveIndex(index, { scroll = true } = {}) {
+    const count = this.renderedOptions.length;
+    if (count === 0 || index < 0 || index >= count) {
+      this.activeIndex = -1;
+      this.inputEl.removeAttribute('aria-activedescendant');
+      return;
+    }
+
+    if (this.activeIndex >= 0 && this.activeIndex < count) {
+      const prev = this.renderedOptions[this.activeIndex];
+      prev.element.classList.remove('cmd-option--active');
+      prev.element.setAttribute('aria-selected', 'false');
+    }
+
+    this.activeIndex = index;
+    const active = this.renderedOptions[index];
+    active.element.classList.add('cmd-option--active');
+    active.element.setAttribute('aria-selected', 'true');
+    this.inputEl.setAttribute('aria-activedescendant', active.id);
+
+    if (scroll && typeof active.element.scrollIntoView === 'function') {
+      active.element.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  announce(message) {
+    if (!this.liveRegionEl) return;
+    this.liveRegionEl.textContent = '';
+    requestAnimationFrame(() => {
+      this.liveRegionEl.textContent = message;
+    });
+  }
+
+  /**
+   * Refreshes active selection when opening the palette.
    */
   handleOpen() {
-    this.render();
+    this.render({ resetActive: true });
   }
 
   /**
@@ -116,7 +237,8 @@ export class CommandPalette {
     this.query = '';
     this._renderScopeChip();
     this._updateInputPlaceholder();
-    this.render();
+    this.render({ resetActive: true });
+    this.announce(`Entered ${nextScope.label} scope. ${this.renderedOptions.length} options available.`);
     this.inputEl.focus({ preventScroll: true });
   }
 
@@ -125,10 +247,12 @@ export class CommandPalette {
    */
   clearScope() {
     if (!this.scope) return;
+    const prevLabel = this.scope.label;
     this.scope = null;
     this._renderScopeChip();
     this._updateInputPlaceholder();
-    this.render();
+    this.render({ resetActive: true });
+    this.announce(`Removed ${prevLabel} scope. Returned to Global Scope.`);
     this.inputEl.focus({ preventScroll: true });
   }
 
@@ -178,9 +302,6 @@ export class CommandPalette {
     this.scopeSlotEl.appendChild(chip);
   }
 
-  /**
-   * Computes filtered and scored groups for the current scope and query.
-   */
   _buildGroups() {
     const q = this.query.trim();
     const quickActions = getQuickActions(this.getTheme());
@@ -214,7 +335,6 @@ export class CommandPalette {
       return groups;
     }
 
-    // Global Scope
     const groups = [];
 
     if (!q && this.recents.length > 0) {
@@ -272,9 +392,6 @@ export class CommandPalette {
     return scored;
   }
 
-  /**
-   * Resolves a repository reference from an item (including Recent repo entries).
-   */
   _resolveRepoForItem(item) {
     if (!item || !item.drillable) return null;
     if (item.fullName) return item;
@@ -284,14 +401,9 @@ export class CommandPalette {
     return null;
   }
 
-  /**
-   * Drills into a scoped repository item or executes a leaf command/navigation item.
-   * @param {object} item
-   */
   activateItem(item) {
     if (!item) return;
 
-    // Drill into repository scope when selecting a repository from Global Scope
     if (!this.scope && item.drillable) {
       const repo = this._resolveRepoForItem(item);
       if (repo) {
@@ -372,23 +484,23 @@ export class CommandPalette {
     return false;
   }
 
-  /**
-   * Renders the current filtered command groups into the palette results container.
-   */
-  render() {
+  render({ resetActive = false } = {}) {
     if (this.clearQueryBtnEl) {
       this.clearQueryBtnEl.hidden = this.query.length === 0;
     }
 
     const groups = this._buildGroups();
+    const prevActiveIndex = this.activeIndex;
     this.renderedOptions = [];
-    this.resultsContainerEl.textContent = '';
+    this.activeIndex = -1;
+    this.listboxEl.textContent = '';
 
     if (groups.length === 0) {
+      this.inputEl.removeAttribute('aria-activedescendant');
       const emptyBox = document.createElement('div');
       emptyBox.className = 'palette-placeholder';
       emptyBox.textContent = `No matches for "${this.query.trim()}".`;
-      this.resultsContainerEl.appendChild(emptyBox);
+      this.listboxEl.appendChild(emptyBox);
       return;
     }
 
@@ -397,6 +509,8 @@ export class CommandPalette {
     for (const group of groups) {
       const groupEl = document.createElement('div');
       groupEl.className = 'cmd-group';
+      groupEl.setAttribute('role', 'group');
+      groupEl.setAttribute('aria-labelledby', `cmd-group-${group.id}`);
 
       const headingEl = document.createElement('div');
       headingEl.className = 'cmd-group-heading';
@@ -410,6 +524,8 @@ export class CommandPalette {
         const optionEl = document.createElement('div');
         optionEl.className = 'cmd-option';
         optionEl.id = optionId;
+        optionEl.setAttribute('role', 'option');
+        optionEl.setAttribute('aria-selected', 'false');
         optionEl.dataset.index = String(flatIndex);
 
         const iconWrap = document.createElement('span');
@@ -440,7 +556,7 @@ export class CommandPalette {
         if (!this.scope && item.drillable) {
           const scopeHint = document.createElement('span');
           scopeHint.className = 'cmd-scope-hint';
-          scopeHint.textContent = 'Scope';
+          scopeHint.textContent = 'Tab ▸ Scope';
           trailing.appendChild(scopeHint);
           trailing.appendChild(createIcon('chevronRight', 'cmd-chevron'));
         } else if (item.badge) {
@@ -452,6 +568,11 @@ export class CommandPalette {
 
         optionEl.appendChild(trailing);
 
+        // Prevent input blur before click finishes
+        optionEl.addEventListener('mousedown', (event) => {
+          event.preventDefault();
+        });
+
         optionEl.addEventListener('click', () => {
           this.activateItem(item);
         });
@@ -461,7 +582,12 @@ export class CommandPalette {
         flatIndex++;
       }
 
-      this.resultsContainerEl.appendChild(groupEl);
+      this.listboxEl.appendChild(groupEl);
     }
+
+    const nextActive = resetActive
+      ? 0
+      : Math.min(Math.max(prevActiveIndex, 0), this.renderedOptions.length - 1);
+    this.setActiveIndex(nextActive, { scroll: false });
   }
 }

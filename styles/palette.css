@@ -229,6 +229,11 @@
   letter-spacing: 0.02em;
 }
 
+.palette-listbox {
+  display: flex;
+  flex-direction: column;
+}
+
 .cmd-option {
   display: flex;
   align-items: center;
@@ -241,8 +246,8 @@
   transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
 }
 
-.cmd-option:hover,
-.cmd-option--active {
+.cmd-option--active,
+.cmd-option[aria-selected="true"] {
   background-color: var(--bg-active-option);
   border-color: var(--border-active-option);
 }

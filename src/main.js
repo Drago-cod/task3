@@ -152,7 +152,8 @@ function bootstrap() {
   const inputEl = document.getElementById('palette-input');
   const scopeSlotEl = document.getElementById('palette-scope-slot');
   const clearQueryBtnEl = document.getElementById('palette-clear-btn');
-  const resultsContainerEl = document.getElementById('palette-body');
+  const listboxEl = document.getElementById('palette-listbox');
+  const liveRegionEl = document.getElementById('palette-live-region');
   const backgroundEl = document.getElementById('app-shell');
   const closeBtnEl = document.getElementById('palette-close-btn');
   const triggerBtn = document.getElementById('palette-trigger-btn');
@@ -178,7 +179,8 @@ function bootstrap() {
     inputEl,
     scopeSlotEl,
     clearQueryBtnEl,
-    resultsContainerEl,
+    listboxEl,
+    liveRegionEl,
     getTheme: getCurrentTheme,
     setTheme: applyTheme,
     onExecute: (record) => {
