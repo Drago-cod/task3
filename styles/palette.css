@@ -145,6 +145,221 @@
   height: 16px;
 }
 
+/* Scope Pill / Chip inside Search Bar */
+.palette-scope-slot {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.palette-scope-slot:empty {
+  display: none;
+}
+
+.scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 6px 3px 8px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-chip);
+  border: 1px solid var(--border-accent);
+  color: var(--fg-accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.scope-chip-prefix {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.scope-chip-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.scope-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-accent);
+  flex-shrink: 0;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.scope-chip-remove:hover {
+  background-color: var(--bg-chip-hover);
+}
+
+.scope-chip-x {
+  width: 12px;
+  height: 12px;
+}
+
+/* Command Groups & Options */
+.cmd-group {
+  margin-bottom: var(--space-2);
+}
+
+.cmd-group:last-child {
+  margin-bottom: 0;
+}
+
+.cmd-group-heading {
+  padding: 6px 10px 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--fg-muted);
+  letter-spacing: 0.02em;
+}
+
+.cmd-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.cmd-option:hover,
+.cmd-option--active {
+  background-color: var(--bg-active-option);
+  border-color: var(--border-active-option);
+}
+
+.cmd-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--fg-muted);
+}
+
+.cmd-icon--pr {
+  color: var(--success-fg);
+}
+
+.cmd-icon--issue {
+  color: var(--attention-fg);
+}
+
+.cmd-icon--repo,
+.cmd-icon--repo-nav {
+  color: var(--fg-accent);
+}
+
+.cmd-option-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cmd-option-title {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--fg-default);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-option-subtitle {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-match {
+  background-color: var(--bg-mark);
+  color: var(--fg-mark);
+  border-radius: 2px;
+  padding: 0 1px;
+  font-weight: 600;
+}
+
+.cmd-option-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cmd-scope-hint {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-kbd);
+  border: 1px solid var(--border-muted);
+}
+
+.cmd-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-muted);
+}
+
+.cmd-badge {
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-canvas);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.cmd-badge--success {
+  color: var(--success-fg);
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.cmd-badge--danger {
+  color: var(--danger-fg);
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.cmd-badge--done {
+  color: var(--done-fg);
+  background-color: rgba(163, 113, 247, 0.14);
+  border-color: rgba(163, 113, 247, 0.4);
+}
+
+.cmd-badge--accent {
+  color: var(--fg-accent);
+  background-color: var(--bg-chip);
+  border-color: var(--border-accent);
+}
+
 /* Dialog Body */
 .palette-body {
   flex: 1 1 auto;

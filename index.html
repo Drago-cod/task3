@@ -77,10 +77,67 @@
           <button type="button" id="hero-open-btn" class="btn btn-primary">
             Open Command Palette
           </button>
+          <button type="button" id="hero-commands-btn" class="btn">
+            Open Commands (<code>&gt;</code>)
+          </button>
         </div>
       </section>
+
+      <div class="workbench-grid">
+        <section class="panel-card" aria-labelledby="execution-preview-heading">
+          <div class="panel-header">
+            <h2 id="execution-preview-heading" class="panel-title">Resolved Command Output</h2>
+            <span id="execution-status-pill" class="status-pill">Idle</span>
+          </div>
+          <p class="panel-subtitle">
+            Execute any command or repository route in the palette to verify the resolved destination without leaving this page.
+          </p>
+          <div class="route-preview" id="route-preview-box">
+            <div class="route-url" id="preview-route-url">Waiting for command execution...</div>
+            <div class="route-meta" id="preview-route-meta">
+              <span>Press Ctrl+K or / to jump to a repository, PR, issue, or action.</span>
+            </div>
+          </div>
+          <ul class="execution-log" id="execution-log-list" aria-label="Recent executed commands"></ul>
+        </section>
+
+        <section class="panel-card" id="shortcuts-panel" aria-labelledby="shortcuts-heading">
+          <div class="panel-header">
+            <h2 id="shortcuts-heading" class="panel-title">Keyboard Reference</h2>
+          </div>
+          <ul class="shortcut-grid">
+            <li class="shortcut-row">
+              <span>Open / toggle palette</span>
+              <span class="shortcut-keys"><kbd class="kbd-badge">Ctrl K</kbd> / <kbd class="kbd-badge">/</kbd></span>
+            </li>
+            <li class="shortcut-row">
+              <span>Commands scope</span>
+              <span class="shortcut-keys"><kbd class="kbd-badge">&gt;</kbd></span>
+            </li>
+            <li class="shortcut-row">
+              <span>Pop scope chip</span>
+              <span class="shortcut-keys"><kbd class="kbd-badge">Backspace</kbd></span>
+            </li>
+            <li class="shortcut-row">
+              <span>Navigate options</span>
+              <span class="shortcut-keys"><kbd class="kbd-badge">↑</kbd> <kbd class="kbd-badge">↓</kbd> <kbd class="kbd-badge">Home</kbd> <kbd class="kbd-badge">End</kbd></span>
+            </li>
+            <li class="shortcut-row">
+              <span>Execute / drill into repo</span>
+              <span class="shortcut-keys"><kbd class="kbd-badge">Enter</kbd> / <kbd class="kbd-badge">Tab</kbd></span>
+            </li>
+            <li class="shortcut-row">
+              <span>Close &amp; restore focus</span>
+              <span class="shortcut-keys"><kbd class="kbd-badge">Esc</kbd></span>
+            </li>
+          </ul>
+        </section>
+      </div>
     </main>
   </div>
+
+  <!-- Confirmation Toast Region -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Accessible Command Palette Modal Shell -->
   <div id="palette-backdrop" class="palette-backdrop" hidden>
@@ -100,6 +157,7 @@
         </span>
 
         <div class="palette-input-wrap" id="palette-input-wrap">
+          <div id="palette-scope-slot" class="palette-scope-slot"></div>
           <input
             type="text"
             id="palette-input"
@@ -114,6 +172,16 @@
         </div>
 
         <div class="palette-header-actions">
+          <button
+            type="button"
+            id="palette-clear-btn"
+            class="palette-icon-action"
+            aria-label="Clear search query"
+            title="Clear query"
+            hidden
+          >
+            Clear
+          </button>
           <button
             type="button"
             id="palette-close-btn"
